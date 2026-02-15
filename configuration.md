@@ -2,9 +2,13 @@
 
 ## Overview
 
-Muximux is configured via a single YAML file. By default, this is `config.yaml` in the working directory. You can specify a different path at startup:
+Muximux is configured via a single YAML file. By default, this is `data/config.yaml` (inside the data directory). The data directory defaults to `data/` and can be changed with `--data` or `MUXIMUX_DATA`. You can also override the config path directly:
 
 ```bash
+# Change the data directory (config will be at /opt/muximux/data/config.yaml)
+muximux --data /opt/muximux/data
+
+# Or override the config path explicitly
 muximux --config /path/to/config.yaml
 ```
 
@@ -15,6 +19,8 @@ muximux --config /path/to/config.yaml
 server:
   listen: ":8080"              # Listen address (default: ":8080")
   title: "Muximux"             # Page title shown in browser tab
+  log_level: info              # Log verbosity: debug, info, warn, error
+  proxy_timeout: 30s           # Global timeout for proxied requests
 
   # Optional: TLS / HTTPS
   tls:
@@ -29,6 +35,7 @@ server:
 # ─── Authentication ─────────────────────────────
 auth:
   method: none                 # none, builtin, forward_auth, oidc
+  setup_complete: false        # Set automatically after onboarding wizard completes
 
   session_max_age: 24h         # Session duration (default: 24h)
   secure_cookies: false        # Require HTTPS for session cookies
@@ -74,7 +81,7 @@ navigation:
   position: top                # top, left, right, bottom, floating
   width: 220px                 # Sidebar width
   auto_hide: false
-  auto_hide_delay: 3s
+  auto_hide_delay: 0.5s
   show_on_hover: true
   show_labels: true
   show_logo: true
@@ -82,13 +89,14 @@ navigation:
   show_icon_background: true
   show_splash_on_startup: false
   show_shadow: true
+  icon_scale: 1.0              # Icon zoom multiplier
 
 # ─── Icons ──────────────────────────────────────
 icons:
   dashboard_icons:
     enabled: true
     mode: on_demand            # on_demand, prefetch, offline
-    cache_dir: data/icons/dashboard
+    cache_dir: icons/dashboard
     cache_ttl: 7d
 
 # ─── Health Monitoring ──────────────────────────
@@ -120,6 +128,8 @@ apps:
       type: dashboard
       name: plex
       variant: light
+      file: ""                 # Filename for type: custom
+      url: ""                  # URL for type: url
       color: ""
       background: ""
     color: "#e5a00d"
@@ -129,6 +139,9 @@ apps:
     default: true
     open_mode: iframe          # iframe, new_tab, new_window, redirect
     proxy: false
+    proxy_skip_tls_verify: true  # Skip TLS certificate verification (default: true)
+    proxy_headers:               # Custom headers sent to the backend
+      X-Custom-Header: value
     scale: 1.0
     disable_keyboard_shortcuts: false
     auth_bypass: []
@@ -141,7 +154,8 @@ apps:
 
 ```
 muximux [flags]
-  --config PATH    Path to config file (default: config.yaml, env: MUXIMUX_CONFIG)
+  --data PATH      Base data directory (default: data, env: MUXIMUX_DATA)
+  --config PATH    Override config file path (default: <data>/config.yaml, env: MUXIMUX_CONFIG)
   --listen ADDR    Override listen address (env: MUXIMUX_LISTEN)
   --version        Show version and exit
 ```
@@ -171,7 +185,8 @@ These override the corresponding config file values without needing `${VAR}` syn
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `MUXIMUX_CONFIG` | Path to config file | `config.yaml` |
+| `MUXIMUX_DATA` | Base data directory | `data` |
+| `MUXIMUX_CONFIG` | Override config file path | `<data>/config.yaml` |
 | `MUXIMUX_LISTEN` | Listen address (e.g., `:9090`) | From config file |
 
 ## Validation Rules
@@ -185,7 +200,7 @@ Muximux validates the configuration on startup and will refuse to start if the c
 
 ## Live Configuration
 
-Most settings can be changed through the Settings panel while Muximux is running. Changes are saved to `config.yaml` immediately and take effect without restarting.
+Most settings can be changed through the Settings panel while Muximux is running. Changes are saved to `data/config.yaml` immediately and take effect without restarting.
 
 The following settings **require a restart** to take effect:
 - `server.listen` (listen address/port)
@@ -193,7 +208,16 @@ The following settings **require a restart** to take effect:
 - `server.gateway` (Caddyfile path)
 - `auth.method` (authentication method)
 
-Everything else -- navigation, themes, apps, groups, icons, keybindings, health monitoring -- is applied immediately.
+Everything else -- navigation, themes, apps, groups, icons, keybindings, health monitoring, log level -- is applied immediately.
+
+## Config Export and Import
+
+You can export your configuration as a downloadable YAML file and import it on another instance:
+
+- **Export** strips sensitive data (password hashes, OIDC secrets, API keys) before download.
+- **Import** parses the uploaded YAML, validates it, and shows a preview so you can review before applying.
+
+This is available in the Settings panel under the General tab, or via the API (see [API Reference](api)).
 
 ## Config API
 
