@@ -26,7 +26,7 @@ Muximux is designed to fit your setup, from a simple dashboard to a full reverse
 - [Gateway Examples](gateway-examples) -- Recipes for proxying common homelab services
 - [Navigation & Layout](navigation) -- Sidebar positions, auto-hide, labels, and display options
 - [Themes](themes) -- Built-in themes, custom themes, and CSS custom properties
-- [Health Monitoring](health-monitoring) -- Automatic health checks and status indicators
+- [Health Monitoring](health-monitoring) -- Opt-in health checks and status indicators
 - [Keyboard Shortcuts](keyboard-shortcuts) -- Default shortcuts and custom keybindings
 - [Icons](icons) -- Dashboard Icons, Lucide icons, custom icons, and caching
 - [Deployment Guide](deployment) -- Production deployment, reverse proxies, and networking
