@@ -148,7 +148,7 @@ Even with the proxy and runtime interceptor enabled, some applications may not w
 
 > **Note:** Many patterns that were previously problematic are now handled automatically: `Origin`/`Referer` header validation, cookie scoping, service workers, `history.pushState/replaceState`, `location.pathname`, `Worker`/`SharedWorker`, and `localStorage`/`sessionStorage` isolation.
 
-For detailed explanations of each limitation, symptoms, and workarounds, see the [Troubleshooting](troubleshooting.md#reverse-proxy-limitations) page.
+For detailed explanations of each limitation, symptoms, and workarounds, see the [Troubleshooting](troubleshooting#reverse-proxy-limitations) page.
 
 ### WebSocket Connections
 

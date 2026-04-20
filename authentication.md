@@ -35,15 +35,15 @@ auth:
   method: builtin
   session_max_age: 24h        # How long sessions last (default: 24h)
   secure_cookies: true         # Set true if serving over HTTPS
-  api_key_hash: "$2a$10$..."    # Optional: bcrypt hash of API key (see below)
+  api_key_hash: "$2a$12$..."    # Optional: bcrypt hash of API key (see below)
   users:
     - username: admin
-      password_hash: "$2a$10$..."  # bcrypt hash
+      password_hash: "$2a$12$..."  # bcrypt hash
       role: admin
       email: admin@example.com     # Optional
       display_name: "Admin User"   # Optional
     - username: viewer
-      password_hash: "$2a$10$..."
+      password_hash: "$2a$12$..."
       role: user
 ```
 
@@ -67,7 +67,7 @@ Alternatively, use any bcrypt tool:
 
 ```bash
 # Using htpasswd (from apache2-utils)
-htpasswd -nbBC 10 "" 'my-secret-password' | cut -d: -f2
+htpasswd -nbBC 12 "" 'my-secret-password' | cut -d: -f2
 
 # Using Python
 python3 -c "import bcrypt; print(bcrypt.hashpw(b'my-secret-password', bcrypt.gensalt()).decode())"
@@ -223,11 +223,58 @@ client_secret: ${OIDC_CLIENT_SECRET}
 
 ## API Key Authentication
 
-When `api_key_hash` is set in the auth config, you can authenticate API requests using the `X-Api-Key` header instead of a session cookie. This is useful for integrations, scripts, and automated tools.
+Muximux supports an instance-wide API key that non-browser integrations (scripts, webhooks, other services) can present in the `X-Api-Key` header instead of a session cookie. The key is what lets a tool like Overseerr or a cron job reach Muximux without having to maintain a logged-in session.
+
+**Important scope note:** the API key is not a universal bypass. It only authenticates requests whose path has been **allowlisted** with `require_api_key: true`. Everything else still requires a session cookie. This keeps a leaked key's blast radius bounded to exactly the endpoints the operator has opted in.
+
+### Where the API Key Works
+
+Out of the box, these paths accept `X-Api-Key`:
+
+| Path | What it's for |
+|---|---|
+| `GET /api/appearance` | Embedded / external apps fetching Muximux's current language and theme (see [Apps > Appearance API](apps#appearance-api)). |
+
+Additionally, operators can allowlist **per-app proxy paths** via `auth_bypass` on each proxied app. This is the common integration pattern: expose a backend app's own API (e.g. Sonarr's `/api/v3/*`) through the Muximux reverse proxy, gated by the Muximux API key at the front door. See [Apps > Per-App Auth Bypass](apps#per-app-auth-bypass) for the full setup.
+
+Typical example -- giving Overseerr access to Sonarr through Muximux:
+
+```yaml
+apps:
+  - name: Sonarr
+    url: http://sonarr:8989
+    proxy: true
+    # Muximux -> Sonarr: Sonarr's own auth (so the user doesn't see it)
+    proxy_headers:
+      X-Api-Key: "${SONARR_API_KEY}"
+    # Caller -> Muximux: require the Muximux API key on /api/*
+    auth_bypass:
+      - path: /api/*
+        methods: [GET, POST]
+        require_api_key: true
+```
+
+Overseerr calls:
 
 ```bash
-curl -H "X-Api-Key: your-secret-key" https://muximux.example.com/api/apps
+curl -H "X-Api-Key: $MUXIMUX_API_KEY" \
+  https://muximux.example.com/proxy/sonarr/api/v3/series
 ```
+
+Muximux validates the Muximux key at the front door, then forwards the request to Sonarr with Sonarr's own API key injected as a header. Two different keys, two different jobs, in the same request.
+
+### What the API Key Does NOT Unlock
+
+The following endpoints **always** require a session cookie (logged-in user). Sending `X-Api-Key` against them has no effect -- the request still gets a 401:
+
+- `GET /api/config`, `PUT /api/config` (dashboard configuration)
+- `GET/POST /api/apps`, `GET/POST /api/groups` (app and group CRUD)
+- `GET/POST /api/themes` (theme CRUD)
+- `GET/POST/DELETE /api/auth/users` (user management)
+- `POST /api/auth/password` (password change)
+- Every other `/api/*` path not explicitly listed above
+
+This is deliberate. A session cookie is attributable to a specific user in audit logs, is `HttpOnly` so JavaScript can't read it, and expires on its own. A bearer token like an API key doesn't have any of those properties, so it doesn't get to drive state-changing administrative endpoints.
 
 ### How It Works
 
@@ -237,16 +284,20 @@ The API key is stored as a **bcrypt hash** in `config.yaml` -- not as plaintext.
 - If `config.yaml` is compromised, the attacker cannot extract the key
 - Verification is constant-time, preventing timing attacks
 
-### Generating an API Key Hash
+### Generating an API Key
 
-Use the same tools as for password hashes:
+Two ways:
+
+**In the UI:** **Settings → Security → API Key.** Type or paste the key and save. Muximux hashes it before persisting. The plaintext is shown once in that session so you can copy it into your integration; after that, only the hash is kept on disk.
+
+**On the command line:**
 
 ```bash
 # Using the built-in hash subcommand
 muximux hash 'my-api-key'
 
 # Using htpasswd
-htpasswd -nbBC 10 "" 'my-api-key' | cut -d: -f2
+htpasswd -nbBC 12 "" 'my-api-key' | cut -d: -f2
 ```
 
 Then add the hash to your config:
@@ -254,24 +305,33 @@ Then add the hash to your config:
 ```yaml
 auth:
   method: builtin
-  api_key_hash: "$2a$10$..."
+  api_key_hash: "$2a$12$..."
 ```
 
-You can also set the API key through the **Settings > Security** panel in the Muximux UI. The UI hashes the key automatically before storing it.
+Restart Muximux (or wait for the UI hot-reload) and the key is live.
+
+### Operational Guidance
+
+- **Keep the key out of browser code.** `X-Api-Key` is a bearer token; anyone who sees it can authenticate as that key. Put it on server-side integrations, not in JavaScript loaded by untrusted users.
+- **Rotating the key** invalidates every integration at once -- there's only one `api_key_hash` per instance. Coordinate the swap.
+- **Disable the key** by removing `api_key_hash` from config (or clearing it in the UI). Every allowlisted path immediately stops accepting `X-Api-Key`.
+- **Audit logs** for API-key requests show a sentinel user (not a human username). If you need per-integration attribution, use separate proxied apps with their own `auth_bypass` rules.
 
 ---
 
 ## What Authentication Protects
 
-Muximux authentication controls access to the **Muximux dashboard and its API**. It does not automatically protect the apps you add to it.
+Muximux authentication controls access to the **Muximux dashboard and its API**. It does not automatically protect the apps you add to it. Three configurations to be aware of:
 
-- **With `proxy: true`** -- Requests to the app go through Muximux's built-in reverse proxy, where authentication is enforced. Users must be logged into Muximux to reach the app. This is the secure option.
+- **With `proxy: true`, no `auth_bypass`** -- Requests to the app go through Muximux's built-in reverse proxy, where a Muximux login session is required. Users must be logged in to reach the app. This is the secure option for interactive use.
+
+- **With `proxy: true` and `auth_bypass` rules** -- Specific paths on the proxied app can be opened to non-browser integrations that present the Muximux API key (see [Per-App Auth Bypass](apps#per-app-auth-bypass) and the Sonarr / Overseerr example in [API Key Authentication](#api-key-authentication)). Muximux still sits in the request path, so: the Muximux API key gates the front door, and `proxy_headers` injects the backend's own credentials on the way through -- the external caller never sees the backend's key. This is how you expose a backend API to another service without giving that service a Muximux login.
 
 - **Without `proxy: true`** -- The browser loads the app directly from its own URL (in an iframe, new tab, etc.). Muximux is not in the request path and has no ability to block or authenticate those requests. Anyone who knows the app's URL can access it directly.
 
-**Bottom line:** If you expose Muximux to the internet and want it to gate access to your apps, enable the reverse proxy for those apps. Otherwise, secure your apps with their own authentication, a separate reverse proxy, or a VPN.
+**Bottom line:** If you expose Muximux to the internet and want it to gate access to your apps, enable the reverse proxy for those apps. If other services need to call a backend app's API through Muximux, add an `auth_bypass` rule with `require_api_key: true` for the specific paths those services need. Otherwise, secure your apps with their own authentication, a separate reverse proxy, or a VPN.
 
-See [Apps & Groups > Open Modes](apps.md#open-modes) for more details.
+See [Apps & Groups > Open Modes](apps#open-modes) for more details on the three-way choice and [Per-App Auth Bypass](apps#per-app-auth-bypass) for the integration pattern.
 
 ---
 
@@ -280,6 +340,17 @@ See [Apps & Groups > Open Modes](apps.md#open-modes) for more details.
 When Muximux starts with no configuration, the onboarding wizard includes a **Security** step that lets you configure authentication before anything else. You can choose between password authentication, forward auth, or no authentication. This ensures the dashboard is secured from the first launch.
 
 If authentication is already configured (or you're running behind an auth proxy), the security step is skipped and the wizard proceeds directly to app setup.
+
+### Setup Token
+
+To stop an attacker on the same network from racing the legitimate operator through the onboarding wizard, Muximux generates a one-time **setup token** on first boot. The wizard (and the restore-from-backup flow) refuse to proceed without it. The token is only required during initial setup; once setup completes it is destroyed.
+
+Find the token one of two ways:
+
+- **Server log / stdout.** At first boot, Muximux prints a log line tagged with the token, for example via `docker logs muximux` or the systemd journal. Look for `Generated new setup token` or `Reusing existing setup token` (the latter appears on restarts that happen before setup is complete).
+- **Filesystem.** The token is also written to `<dataDir>/.setup-token` with mode `0600`. On a default Docker deployment that's `/app/data/.setup-token` inside the container.
+
+Paste the token into the **Setup token** field on the onboarding wizard's welcome screen. The wizard sends it as an `X-Setup-Token` HTTP header on the underlying setup and restore requests. Once setup is complete the token file is removed and the header is no longer accepted -- the setup endpoints reject every request after that point.
 
 [![Onboarding security setup](https://raw.githubusercontent.com/mescon/Muximux/main/docs/screenshots/02-security.png)](https://raw.githubusercontent.com/mescon/Muximux/main/docs/screenshots/02-security.png)
 
@@ -293,7 +364,7 @@ Admin users can manage accounts from **Settings > Security > User Management**:
 - **Change roles** -- Promote or demote users via the role dropdown
 - **Delete users** -- Remove accounts (you cannot delete yourself or the last admin)
 
-These changes take effect immediately and are persisted to `config.yaml`. Users can also be managed via the [User Management API](api.md#user-management).
+These changes take effect immediately and are persisted to `config.yaml`. Users can also be managed via the [User Management API](api#user-management).
 
 ---
 
@@ -307,7 +378,7 @@ Admin users can switch the authentication method from **Settings > Security** wi
 
 When switching to a different method, existing user accounts are preserved in the configuration but only authenticate when the method matches. For example, switching from `builtin` to `forward_auth` means password logins stop working, but the user records remain in `config.yaml` and will work again if you switch back.
 
-Auth method changes can also be made via the [API](api.md#auth-method-switching).
+Auth method changes can also be made via the [API](api#auth-method-switching).
 
 ---
 

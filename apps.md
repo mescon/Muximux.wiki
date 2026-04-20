@@ -191,7 +191,9 @@ This is useful for temporarily hiding apps that are down for maintenance or that
 
 ## Per-App Auth Bypass
 
-When authentication is enabled globally, you may need to allow certain paths of a proxied app to be accessed without logging in. The `auth_bypass` field lets you define exceptions:
+When authentication is enabled globally, you may need to allow certain paths of a proxied app to be accessed without logging in. The `auth_bypass` field lets you define exceptions.
+
+This is also the **primary reason** Muximux has an API key. Combining `proxy: true` with `auth_bypass: [{require_api_key: true}]` exposes a backend app's API through Muximux without requiring a Muximux login session -- integrations present the Muximux API key at the front door, Muximux forwards to the backend with the backend's own credentials injected via `proxy_headers`. See [Authentication > API Key Authentication](authentication#api-key-authentication) for the full picture and how to create the key.
 
 ```yaml
 apps:
@@ -357,3 +359,165 @@ Muximux validates every notification request:
 - If the user denies the Muximux-origin permission prompt, nothing shows, but the shim still returns `'granted'` to the embedded app. The app will believe its notification fired.
 
 > **Design note:** Because the permission belongs to Muximux's origin, any app you enable `allow_notifications` for can send notifications. Only enable this for apps you trust to send appropriate content.
+
+## Appearance API
+
+Apps embedded through the built-in reverse proxy can ask Muximux what language, theme, and colors the user currently has active -- so they can style themselves to match. Muximux exposes a single read-only endpoint:
+
+```
+GET /api/appearance
+```
+
+Example response:
+
+```json
+{
+  "language": "en",
+  "theme": {
+    "family": "catppuccin",
+    "variant": "dark",
+    "id": "catppuccin",
+    "is_dark": true
+  },
+  "colors": {
+    "--bg-base": "#1e1e2e",
+    "--bg-surface": "#313244",
+    "--bg-elevated": "#45475a",
+    "--bg-overlay": "#585b70",
+    "--bg-hover": "#45475a",
+    "--text-primary": "#cdd6f4",
+    "--text-secondary": "#a6adc8",
+    "--text-muted": "#9399b2",
+    "--border-subtle": "rgba(205, 214, 244, 0.06)",
+    "--border-default": "rgba(205, 214, 244, 0.1)",
+    "--border-strong": "rgba(205, 214, 244, 0.16)",
+    "--accent-primary": "#cba6f7",
+    "--accent-secondary": "#b4befe",
+    "--color-brand-500": "#cba6f7"
+  },
+  "theme_css_url": "/themes/catppuccin.css"
+}
+```
+
+### Authentication
+
+`/api/appearance` accepts two credential shapes.
+
+**Proxied apps (`proxy: true`)** run at `/proxy/<slug>/` on Muximux's own origin, so a same-origin `fetch('/api/appearance')` automatically carries the Muximux session cookie. The app doesn't need to know about auth at all -- this is the zero-config path and the one most integrations should take.
+
+**External apps** (cross-origin iframes, scripts, dashboards, scheduled jobs) can authenticate with an API key instead of a session cookie. Add the header:
+
+```
+X-Api-Key: your-api-key
+```
+
+to the request and Muximux accepts it for `GET /api/appearance` specifically. This is a dedicated bypass rule for this endpoint -- other `/api/*` endpoints still require a session cookie. If the key doesn't match (or isn't set) the request falls through to the normal auth path and gets a 401 / login redirect.
+
+### Finding or creating the API key
+
+The API key lives on disk as a **bcrypt hash** at `auth.api_key_hash` in `config.yaml`. The plaintext value is never stored -- once you set it, only the hash remains. Two ways to create one:
+
+**In the UI:** **Settings → Security → API Key.** Paste or generate a key, save. Muximux hashes it before persisting.
+
+**On the command line:** use the built-in hash subcommand:
+
+```bash
+muximux hash 'your-chosen-api-key'
+# prints: $2a$12$...
+```
+
+Then add the output to your config:
+
+```yaml
+auth:
+  method: builtin
+  api_key_hash: "$2a$12$..."
+```
+
+Restart Muximux (or hot-reload via the UI) and the key is live. Give the plaintext value to your integration as its `X-Api-Key` header value.
+
+> **Keep the key out of browser code.** `X-Api-Key` is a bearer token: anyone who sees it can read the endpoint. Do NOT embed it in JavaScript loaded by untrusted users -- put it on a server-side integration that fetches Muximux and passes the result to clients, or use the proxied-app flow where the session cookie does the work.
+
+### What an app should do with this
+
+Most apps will fetch this once, on page load, and either:
+
+**Option 1: Apply the returned colors as CSS custom properties** (simplest, works in any app that already uses `var(--something)`):
+
+```js
+async function applyMuximuxTheme() {
+  try {
+    const r = await fetch('/api/appearance');
+    if (!r.ok) return;
+    const a = await r.json();
+    for (const [name, value] of Object.entries(a.colors)) {
+      document.documentElement.style.setProperty(name, value);
+    }
+    document.documentElement.setAttribute('data-theme', a.theme.id);
+    document.documentElement.lang = a.language;
+  } catch {
+    // Muximux not reachable -- leave the app's own defaults alone.
+  }
+}
+
+applyMuximuxTheme();
+```
+
+**Option 2: Load the full theme CSS into your own `<head>`** if you want every variable, not just the curated subset:
+
+```js
+async function importMuximuxTheme() {
+  const r = await fetch('/api/appearance');
+  if (!r.ok) return;
+  const a = await r.json();
+  if (!a.theme_css_url) return;
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = a.theme_css_url;
+  document.head.appendChild(link);
+}
+```
+
+Your app's own stylesheet can then reference the same `--bg-surface`, `--text-primary`, etc. that Muximux uses, and the two will stay visually consistent.
+
+### What's in `colors`
+
+The fourteen names in `colors` are the curated, stable subset -- they have documented semantics and will not be renamed between Muximux versions. If you need a variable that isn't in this list, load `theme_css_url` and parse it yourself.
+
+| Variable | Purpose |
+|---|---|
+| `--bg-base` | Page background |
+| `--bg-surface` | Card / panel background |
+| `--bg-elevated` | Raised surface (dialog, dropdown) |
+| `--bg-overlay` | Modal overlay |
+| `--bg-hover` | Hover state background |
+| `--text-primary` | Primary text |
+| `--text-secondary` | Secondary text |
+| `--text-muted` | Muted / placeholder text |
+| `--border-subtle` | Faint borders |
+| `--border-default` | Standard borders |
+| `--border-strong` | Emphasized borders |
+| `--accent-primary` | Brand accent |
+| `--accent-secondary` | Secondary accent |
+| `--color-brand-500` | Canonical brand color |
+
+### Theme id conventions
+
+The `theme.id` field is the exact value Muximux puts on `<html data-theme="...">` for itself. Every named theme follows the same pattern:
+
+- Dark variant: `<family>` -- e.g. `catppuccin`, `nord`, `muximux` (the built-in default)
+- Light variant: `<family>-light` -- e.g. `catppuccin-light`, `nord-light`, `muximux-light`
+
+If `theme.variant === "system"` the operator has asked Muximux to follow the client's OS preference. Because the server can't know that preference, it returns the dark palette (`muximux`) as the default. An app that cares about this can use `matchMedia('(prefers-color-scheme: light)')` client-side and re-fetch with the opposite variant -- but in practice most apps just take whatever the endpoint returns and move on.
+
+### Re-fetching on changes
+
+The endpoint doesn't push updates. If the operator changes the theme while your app is open, your app stays on the old colors until it next fetches. That's deliberate: polling or a push channel would cost either battery or complexity for a feature that most apps just won't care to handle. If you do want to re-theme on every change, fetch again on `visibilitychange` -- it's enough for the common case of "user switches theme, then tabs back to the app".
+
+### Limitations
+
+- Proxied apps authenticate automatically via the session cookie (same-origin). External integrations need an `X-Api-Key` header; other `/api/*` endpoints are not reachable by API key.
+- No push / event channel. Apps read once on boot.
+- `colors` is a curated subset, not every theme variable. Use `theme_css_url` for the rest.
+- `variant: "system"` resolves to the dark palette server-side; clients that care can check `prefers-color-scheme`.
+- A cross-origin `fetch` with `X-Api-Key` may require a CORS preflight that Muximux doesn't answer today. If that bites, run the fetch from a server-side integration rather than directly from the browser.
