@@ -28,6 +28,14 @@ Muximux is designed to fit your setup, from a simple dashboard to a full reverse
 - [Built-in Reverse Proxy](reverse-proxy) -- Proxying app traffic through Muximux
 - [Security Overview](security) -- Security measures, OWASP ASVS compliance, and hardening details
 - [Authentication](authentication) -- Built-in auth, forward auth, and OIDC
+  - [Microsoft Entra ID](oidc-microsoft-entra-id) -- step-by-step OIDC setup, including readable group names
+  - [Keycloak](oidc-keycloak) -- realm-based OIDC client with the `groups` mapper
+  - [Authentik](oidc-authentik) -- OAuth2 / OpenID provider with the `groups` scope
+  - [Pocket ID](oidc-pocket-id) -- minimal self-hosted IdP with passkey sign-in
+  - [Zitadel](oidc-zitadel) -- self-hosted IdP with project roles as groups
+  - [Google](oidc-google) -- consumer + Workspace accounts (no group support)
+  - [Authelia](forward-auth-authelia) -- forward auth via Traefik / Nginx / Caddy, or OIDC mode
+  - [Cloudflare Access](forward-auth-cloudflare-access) -- forward auth via Cloudflare Zero Trust
 - [TLS & HTTPS](tls-and-gateway) -- Automatic certificates, custom certificates, and gateway mode
 - [Gateway Examples](gateway-examples) -- Recipes for proxying common homelab services
 - [Navigation & Layout](navigation) -- Sidebar positions, auto-hide, labels, and display options
