@@ -16,13 +16,13 @@ Connect Muximux to a Docker daemon and it can enumerate running containers, prop
 
 ## When to Use This
 
-✅ You run apps as Docker containers on the same host as Muximux (or on hosts Muximux can reach over the Docker API)
-✅ Container IPs change across restarts (default Docker bridge networking) and you don't want to chase them by hand
-✅ You're comfortable granting Muximux read access to the Docker socket
+- ✅ You run apps as Docker containers on the same host as Muximux (or on hosts Muximux can reach over the Docker API)
+- ✅ Container IPs change across restarts (default Docker bridge networking) and you don't want to chase them by hand
+- ✅ You're comfortable granting Muximux read access to the Docker socket
 
-❌ Your apps don't run in Docker (the scanner has nothing to enumerate)
-❌ Your containers always have stable IPs / hostnames (manual app entries are simpler)
-❌ You can't or don't want to expose the Docker socket to Muximux (this feature is opt-in; everything else works without it)
+- ❌ Your apps don't run in Docker (the scanner has nothing to enumerate)
+- ❌ Your containers always have stable IPs / hostnames (manual app entries are simpler)
+- ❌ You can't or don't want to expose the Docker socket to Muximux (this feature is opt-in; everything else works without it)
 
 ---
 

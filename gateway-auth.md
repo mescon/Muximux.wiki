@@ -21,14 +21,14 @@ Browser -> sonarr.example.com (Caddy)
 
 ## When to enable
 
-✅ You want a single sign-on layer in front of multiple homelab apps
-✅ One or more apps lack their own auth (Plex, Grafana, custom Flask app)
-✅ You're already using Muximux as your dashboard with built-in / OIDC / forward-auth users
-✅ All gated subdomains share a parent domain (`*.example.com`)
+- ✅ You want a single sign-on layer in front of multiple homelab apps
+- ✅ One or more apps lack their own auth (Plex, Grafana, custom Flask app)
+- ✅ You're already using Muximux as your dashboard with built-in / OIDC / forward-auth users
+- ✅ All gated subdomains share a parent domain (`*.example.com`)
 
-❌ You're hosting public-facing sites that need to be reachable anonymously
-❌ Each backend already has battle-tested SSO you want to keep authoritative
-❌ Your gated subdomains span different parent domains (`app.alpha.com` + `app.beta.org`)
+- ❌ You're hosting public-facing sites that need to be reachable anonymously
+- ❌ Each backend already has battle-tested SSO you want to keep authoritative
+- ❌ Your gated subdomains span different parent domains (`app.alpha.com` + `app.beta.org`)
 
 ---
 
