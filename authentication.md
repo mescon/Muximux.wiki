@@ -35,7 +35,7 @@ auth:
   method: builtin
   session_max_age: 24h        # How long sessions last (default: 24h)
   secure_cookies: true         # Set true if serving over HTTPS
-  api_key_hash: "$2a$12$..."    # Optional: bcrypt hash of API key (see below)
+  api_key_hash: "sha256:..."    # Optional: SHA-256 hash of API key (see below)
   users:
     - username: admin
       password_hash: "$2a$12$..."  # bcrypt hash
@@ -206,11 +206,11 @@ auth:
 
 ### How It Works
 
-1. User clicks "Login with SSO" on the login page.
+1. User clicks "Sign in with SSO" on the login page.
 2. The browser redirects to the OIDC provider's login page.
 3. After authentication, the provider redirects back to Muximux's callback URL.
-4. Muximux exchanges the authorization code for tokens.
-5. User info is fetched from the provider's userinfo endpoint.
+4. Muximux exchanges the authorization code for tokens and verifies the ID token (signature, issuer, audience, nonce).
+5. User claims (username, email, groups, ...) are read from the verified ID token and the provider's userinfo endpoint, so a claim an IdP emits in only one of the two is still seen.
 6. A local session is created.
 
 ### Setting Up Your OIDC Provider
@@ -391,7 +391,7 @@ In GitHub, configure the webhook with:
 Then the request flow is:
 
 1. External service POSTs to `https://muximux.example.com/proxy/ci/hooks/github` with `X-Api-Key`.
-2. Muximux's `auth_bypass` matches `/proxy/ci/hooks/github` + `POST` + `require_api_key: true`, verifies the bcrypt hash, and lets the request through without a session cookie.
+2. Muximux's `auth_bypass` matches `/proxy/ci/hooks/github` + `POST` + `require_api_key: true`, verifies the API key hash, and lets the request through without a session cookie.
 3. Muximux's reverse proxy forwards the request to `http://ci.internal:8080/hooks/github`. The original payload, `X-Hub-Signature-256`, and other app-specific headers ride through unchanged.
 4. The CI tool processes the webhook normally.
 
@@ -414,7 +414,7 @@ This is deliberate. A session cookie is attributable to a specific user in audit
 
 ### How It Works
 
-The API key is stored as a **bcrypt hash** in `config.yaml` -- not as plaintext. When a request arrives with `X-Api-Key`, Muximux verifies it against the stored hash using `bcrypt.CompareHashAndPassword`. This means:
+The API key is stored **hashed** in `config.yaml` -- never as plaintext. Both the UI (**Generate API key**) and the `muximux hash --api-key` command produce a **SHA-256 hash** (`sha256:` prefix). When a request arrives with `X-Api-Key`, Muximux verifies it against the stored hash with a constant-time comparison. A legacy bcrypt hash (e.g. from an older `muximux hash` or `htpasswd`) is still accepted and transparently upgrades to SHA-256 on first use. (API keys are high-entropy random tokens, so a fast SHA-256 is as brute-force-resistant as bcrypt here, without running bcrypt on every request.) This means:
 
 - The original API key cannot be recovered from the config file
 - If `config.yaml` is compromised, the attacker cannot extract the key
@@ -422,22 +422,22 @@ The API key is stored as a **bcrypt hash** in `config.yaml` -- not as plaintext.
 
 ### Generating an API Key
 
-**Recommended: in the UI.** Open **Settings → Security → API Key** as an admin and click **Generate API key**. Muximux uses 32 bytes of `crypto/rand`, prefixes the result with `muximux_` so a leaked key is recognisable, and stores only the bcrypt hash on disk. The plaintext is shown exactly once so you can copy it into your integration. If you lose it, click **Rotate** to generate a new one. **Delete** clears the configured key, after which every allowlisted path immediately stops accepting `X-Api-Key`.
+**Recommended: in the UI.** Open **Settings → Security → API Key** as an admin and click **Generate API key**. Muximux uses 32 bytes of `crypto/rand`, prefixes the result with `muximux_` so a leaked key is recognisable, and stores only the SHA-256 hash on disk. The plaintext is shown exactly once so you can copy it into your integration. If you lose it, click **Rotate** to generate a new one. **Delete** clears the configured key, after which every allowlisted path immediately stops accepting `X-Api-Key`.
 
 **Alternative: command line.** If you want to set a key you generated yourself, hash it first and write the hash into `config.yaml`:
 
 ```bash
-# Using the built-in hash subcommand
-muximux hash 'my-api-key'
+# Using the built-in hash subcommand (produces a sha256:... hash)
+muximux hash --api-key 'my-api-key'
 
-# Using htpasswd
+# A bcrypt hash (e.g. from htpasswd) is also accepted and auto-upgrades on first use
 htpasswd -nbBC 12 "" 'my-api-key' | cut -d: -f2
 ```
 
 ```yaml
 auth:
   method: builtin
-  api_key_hash: "$2a$12$..."
+  api_key_hash: "sha256:..."
 ```
 
 Restart Muximux and the key is live. The UI then reports the key as configured and offers Rotate / Delete from there on.

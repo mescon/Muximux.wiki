@@ -48,8 +48,8 @@ Roles in Zitadel are project-scoped strings; Muximux will receive them in the `u
 After creation, open the application's **Token Settings** tab and confirm:
 
 - **Auth Token Type**: `JWT`
-- **Add user roles to the access token**: enabled (only relevant if you'll consume access tokens; harmless either way)
-- **User roles inside ID Token**: enabled. This is the important toggle for Muximux.
+- **Add user roles to the access token**: enabled (harmless either way).
+- **User roles inside ID Token**: enabled. Muximux reads claims from both the verified ID token and the userinfo endpoint, so this surfaces the roles. (Requesting the project-roles scope `urn:zitadel:iam:org:project:id:zitadel:aud` in Step 5 also returns them at userinfo.) Either way, Muximux maps the keys of the roles object to the user's groups.
 
 ---
 
@@ -102,7 +102,7 @@ Set `ZITADEL_CLIENT_SECRET` in the environment. Restart Muximux.
 
 ## Step 6: Validate
 
-1. Visit `https://muximux.example.com/login` and click **Login with SSO**.
+1. Visit `https://muximux.example.com/login` and click **Sign in with SSO**.
 2. Sign in to Zitadel and approve the consent screen if shown.
 3. Confirm a `muximux-admin` user sees the Settings gear.
 4. To inspect what Zitadel actually emitted: in Zitadel, open **Project > Application > Token Inspector** and exchange a fresh code; the decoded ID token shows the `urn:zitadel:iam:org:project:roles` map.

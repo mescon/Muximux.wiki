@@ -75,7 +75,7 @@ Set `POCKETID_CLIENT_SECRET` in the environment. Restart Muximux.
 
 ## Step 4: Validate
 
-1. Visit `https://muximux.example.com/login` and click **Login with SSO**. Pocket ID prompts you for a passkey.
+1. Visit `https://muximux.example.com/login` and click **Sign in with SSO**. Pocket ID prompts you for a passkey.
 2. After successful sign-in you should land back on the Muximux dashboard.
 3. Sign in as a member of `Muximux-Admins` and confirm the Settings gear is visible.
 

@@ -109,7 +109,7 @@ Set `AUTHENTIK_CLIENT_SECRET` in the environment. Restart Muximux.
 
 ## Step 6: Validate
 
-1. Visit `https://muximux.example.com/login` and click **Login with SSO**.
+1. Visit `https://muximux.example.com/login` and click **Sign in with SSO**.
 2. Authentik prompts for sign-in (and consent the first time, depending on the flow you chose). Approving redirects you back to Muximux.
 3. Sign in as a member of `Muximux-Admins` and confirm the Settings gear is visible.
 4. To inspect what Muximux actually receives: open **Authentik admin > Events > Logs** after signing in. The `Token issued` event shows the claims that were placed into the ID token, including `groups`.

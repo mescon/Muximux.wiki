@@ -8,7 +8,7 @@ Practical recipes for using Muximux's embedded Caddy as a reverse proxy for your
 
 ## Prerequisites
 
-Your `config.yaml` needs TLS configured plus one or more `gateway_sites:` entries:
+Your `config.yaml` needs one or more `gateway_sites:` entries. Server-level `tls` is **not** required -- each site's own `tls: auto` provisions its certificate, and the embedded Caddy binds :80/:443 as soon as any gateway site exists:
 
 ```yaml
 server:
@@ -89,7 +89,7 @@ Each domain gets its own certificate. Caddy handles renewals automatically.
 
 If those backends run as Docker containers, **Apps tab → Discover from Docker** (or **Gateway tab → Discover from Docker**) builds the same site list in one click. Pick "Gateway" routing per row and supply the public domain; the gateway site is created and Caddy reloads in the same transaction. URLs auto-refresh as container IPs shift. See [Docker Discovery](docker-discovery).
 
-Or enable `discovery.docker.auto_import` so labeled containers appear automatically without opening the modal (see [Docker Discovery](docker-discovery)). Note: gateway-only label changes propagate in update/sync mode only when an app field also changes.
+Or enable `discovery.docker.auto_import` so labeled containers appear automatically without opening the modal (see [Docker Discovery](docker-discovery)). Note: in update/sync mode, gateway-only label changes (`require_auth`, `min_role`, `allowed_groups`, `streaming`, `strip_frame_blockers`, `forwarded_headers`, `skip_tls_verify`) propagate on their own on the next refresh tick -- an app field no longer has to change too.
 
 Labels on your compose file pre-fill name, icon, port, and a stable tracking key:
 

@@ -88,7 +88,7 @@ auth:
 
 Replace `<TENANT_ID>` and `<APPLICATION_CLIENT_ID>` with the values from Step 1. Set `ENTRA_CLIENT_SECRET` in the environment so the secret stays out of the YAML.
 
-Restart Muximux. The `Login with SSO` button on `/login` now sends the user to Entra.
+Restart Muximux. The `Sign in with SSO` button on `/login` now sends the user to Entra.
 
 ---
 

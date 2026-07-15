@@ -43,7 +43,7 @@ Lucide icons are fetched from jsDelivr CDN and cached locally. They work well fo
 
 ## Custom Icons
 
-Upload your own icons (PNG, SVG, JPG, WebP) through the Settings panel or API.
+Upload your own icons (PNG, SVG, JPG, WebP, GIF) through the Settings panel or API.
 
 ```yaml
 icon:

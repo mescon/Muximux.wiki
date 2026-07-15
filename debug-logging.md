@@ -47,6 +47,8 @@ Messages are prefixed with `[muximux:category]` for easy filtering:
 | `health` | Health polling started, health data updates |
 | `icon` | Image load failures for app icons |
 | `keys` | Keyboard shortcut actions dispatched |
+| `docker` | Container lifecycle actions (start/stop/restart) and state updates |
+| `notify` | Desktop/service-worker notification bridge activity |
 
 ### Filtering in DevTools
 

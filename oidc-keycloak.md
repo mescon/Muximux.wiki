@@ -96,7 +96,7 @@ Set `KEYCLOAK_CLIENT_SECRET` in the environment. Restart Muximux.
 
 ## Step 5: Validate
 
-1. Visit `https://muximux.example.com/login` and click **Login with SSO**. You should be redirected to Keycloak.
+1. Visit `https://muximux.example.com/login` and click **Sign in with SSO**. You should be redirected to Keycloak.
 2. After Keycloak sign-in you should land back on the Muximux dashboard.
 3. Sign in as a member of `Muximux-Admins` and confirm the Settings gear appears in the navigation.
 4. To inspect the actual claims Keycloak is sending: in Keycloak admin, open **Clients > muximux > Client scopes > Evaluate**, pick a user, and click **Generated ID Token**. The `groups` claim should be there with the names you expect (no leading slash).
