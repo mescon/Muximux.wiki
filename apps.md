@@ -80,6 +80,15 @@ The `open_mode` field controls how an app is opened when you click it in the nav
 
 ---
 
+## Mouse Shortcuts (3.3.0+)
+
+Two click shortcuts work on app icons in the navigation regardless of the app's `open_mode`:
+
+- **Ctrl+Click** (Cmd+Click on macOS) or **middle-click** -- opens the app in a new browser tab. Proxied apps open their `/proxy/` path, so the Muximux session carries over; direct apps open their configured URL. `http_action` apps are excluded (there is no page to open).
+- **Right-click** -- opens Settings directly into that app's edit modal, pre-filled. Admin only; non-admins keep the browser's native context menu.
+
+---
+
 ## Groups
 
 Groups organize your apps in the navigation sidebar. They are defined under the `groups` key:

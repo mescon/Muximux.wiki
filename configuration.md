@@ -136,6 +136,7 @@ navigation:
   show_icon_background: false
   show_splash_on_startup: false
   show_shadow: true
+  dynamic_tab_branding: false  # Browser tab shows the active app's name + icon (3.3.0+)
   icon_scale: 1.0              # Icon zoom multiplier
   bar_style: grouped           # grouped or flat (top/bottom bars only)
   floating_position: bottom-right  # bottom-right, bottom-left, top-right, top-left

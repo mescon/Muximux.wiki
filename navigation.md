@@ -106,6 +106,15 @@ When `auto_hide` is set to `true`:
 
 Toggling `auto_hide` in Settings during a session does not retroactively collapse the navigation you are currently using; the start-collapsed behavior applies on the next page load.
 
+## Dynamic Tab Branding (3.3.0+)
+
+With `navigation.dynamic_tab_branding: true` (Settings -> General -> "Dynamic tab title and icon", off by default), the browser tab reflects the app you are viewing: the tab title becomes `<App Name> - <dashboard title>` and the tab icon becomes that app's icon, so a Muximux tab is recognisable among many. The overview, logs, and settings views restore the dashboard's own title and icon. In split view, the focused panel drives the tab.
+
+Notes:
+
+- If your dashboard title template already contains `%title%`, the template output is used as-is (the app name is not prefixed twice).
+- Monochrome lucide icons are tinted with the app's colour so they stay visible on dark tab strips. Apps without an icon keep the Muximux favicon.
+
 ## Mobile
 
 On small screens (below 640px), Muximux automatically switches to the **floating** navigation regardless of your configured position. This provides a clean mobile experience with a FAB button in the bottom-right corner that opens the full app list as a popover panel. Your configured position is preserved in settings and takes effect again on wider viewports.
