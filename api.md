@@ -4,7 +4,7 @@
 
 Muximux provides a REST API for managing configuration, apps, groups, health, authentication, icons, and themes. All endpoints return JSON.
 
-When authentication is enabled, most endpoints require a valid session cookie or API key (`X-Api-Key` header). Most state-changing operations (POST, PUT, DELETE) require the `admin` role, but some use a lighter gate: triggering a health check needs only a signed-in user, and per-app actions (`/api/app-action/`, `/api/app-docker/`) are gated by that app's own `min_role` / `allowed_groups`. The per-endpoint tables below note the exact requirement.
+When authentication is enabled, most endpoints require a valid session cookie or API key (`X-Api-Key` header). Write operations (POST, PUT, DELETE) require the `admin` role.
 
 ---
 
@@ -402,10 +402,10 @@ Logs are stored in a 1000-entry ring buffer. When the buffer is full, the oldest
 **System info response:**
 ```json
 {
-  "version": "3.2.3",
+  "version": "3.0.0",
   "commit": "abc1234",
-  "build_date": "2026-07-06T00:00:00Z",
-  "go_version": "go1.26.1",
+  "build_date": "2025-01-15T00:00:00Z",
+  "go_version": "go1.26.0",
   "os": "linux",
   "arch": "amd64",
   "uptime": "2d 5h 30m",
@@ -416,10 +416,10 @@ Logs are stored in a 1000-entry ring buffer. When the buffer is full, the oldest
 **Update check response:**
 ```json
 {
-  "current_version": "3.2.2",
-  "latest_version": "3.2.3",
+  "current_version": "3.1.1",
+  "latest_version": "3.2.0",
   "update_available": true,
-  "release_url": "https://github.com/mescon/Muximux/releases/tag/v3.2.3",
+  "release_url": "https://github.com/mescon/Muximux/releases/tag/v3.2.0",
   "changelog": "..."
 }
 ```
@@ -490,17 +490,10 @@ The WebSocket client automatically reconnects if the connection drops, using exp
 
 ## Rate Limiting
 
-Rate-limited endpoints return HTTP 429 (Too Many Requests) when the limit is exceeded. All limits are per client IP.
-
-Limited to **5 per minute** (brute-force protection):
+The following endpoints are rate-limited to **5 attempts per IP address per minute** to prevent brute-force attacks. If the limit is exceeded, the endpoint returns HTTP 429 (Too Many Requests).
 
 - `POST /api/auth/login` -- Login attempts
-- `POST /api/auth/setup` -- Initial setup attempts (shares the setup limiter)
-- `POST /api/config/restore` -- Config restore (shares the setup limiter)
+- `POST /api/auth/setup` -- Initial setup attempts
 - `GET /api/auth/oidc/login` -- OIDC login redirects (shares the login limiter)
-
-Limited to **30 per minute** (protects the Docker daemon from a flood of lifecycle calls):
-
-- `POST /api/app-docker/{name}/{action}` -- container start/stop/restart
 
 Other API endpoints are not rate-limited.

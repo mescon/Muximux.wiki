@@ -30,6 +30,7 @@ apps:
     proxy_skip_tls_verify: true     # Skip TLS cert verification for proxy (default: true)
     proxy_headers:                  # Custom headers sent to the backend
       X-Api-Key: "your-key"
+    forwarded_headers: true         # Send X-Forwarded-*/X-Real-IP (default true)
     scale: 1.0                      # Zoom level for iframe (0.5 - 2.0)
     health_check: true               # Enable health monitoring (opt-in, disabled by default)
     shortcut: 1                      # Assign keyboard shortcut 1-9
@@ -77,15 +78,6 @@ The `open_mode` field controls how an app is opened when you click it in the nav
 > If you need Muximux to control access to an app, enable the reverse proxy (`proxy: true`). This routes all requests through Muximux, where authentication is enforced. Without the proxy, you must rely on the app's own authentication or a separate reverse proxy/VPN to secure it.
 >
 > This applies to all open modes -- `new_tab`, `new_window`, and `redirect` all open the app's direct URL in the browser.
-
----
-
-## Mouse Shortcuts (3.3.0+)
-
-Two click shortcuts work on app icons in the navigation regardless of the app's `open_mode`:
-
-- **Ctrl+Click** (Cmd+Click on macOS) or **middle-click** -- opens the app in a new browser tab. Proxied apps open their `/proxy/` path, so the Muximux session carries over; direct apps open their configured URL. `http_action` apps are excluded (there is no page to open).
-- **Right-click** -- opens Settings directly into that app's edit modal, pre-filled. Admin only; non-admins keep the browser's native context menu.
 
 ---
 
@@ -187,6 +179,39 @@ This is useful when an app is designed for a different screen size, has a minimu
 
 ---
 
+## Forwarded Headers
+
+When proxying an app, Muximux adds the usual reverse-proxy headers to the upstream request: `X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Proto` and `X-Real-IP`. Most backends want these -- it is how they learn the real client IP and the scheme the browser used.
+
+Some do not. If your backend sits behind its own reverse proxy (Traefik, nginx, Caddy) that is configured to trust forwarded headers only from specific sources, that proxy will **reject the request outright** when Muximux is not in its trusted list. Traefik answers `400 Bad Request`, which surfaces in Muximux as a blank or failed pane with a 400 in the logs.
+
+Set `forwarded_headers: false` on the app to suppress them:
+
+```yaml
+apps:
+  - name: Seerr
+    url: https://request.example.com
+    proxy: true
+    forwarded_headers: false      # backend's reverse proxy rejects X-Forwarded-*
+```
+
+The field defaults to `true`, so omit it unless you hit this. It applies to both the HTTP and the WebSocket paths of the embedding proxy.
+
+The same option exists on [gateway sites](gateway-examples) for the same reason, and as the `muximux.gateway.forwarded_headers` [Docker label](docker-discovery).
+
+**Diagnosing it:** if a proxied app returns 400 while the same URL loads fine in a browser tab, compare the two directly:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' https://app.example.com/
+curl -s -o /dev/null -w '%{http_code}\n' -H 'X-Forwarded-For: 127.0.0.1' \
+     -H 'X-Forwarded-Proto: http' -H 'X-Forwarded-Host: muximux.example.com' \
+     https://app.example.com/
+```
+
+A `200` followed by a `400` confirms it; set `forwarded_headers: false` and reload.
+
+---
+
 ## Enabling and Disabling Apps
 
 Set `enabled: false` to hide an app from the navigation without removing its configuration:
@@ -237,7 +262,7 @@ Each bypass rule supports the following fields:
 **Common use cases:**
 
 - Allowing RSS feed readers to fetch feeds without a login session
-- Allowing API integrations (e.g., Overseerr calling Sonarr) to communicate through the proxy
+- Allowing API integrations (e.g., Seerr calling Sonarr) to communicate through the proxy
 - Allowing webhook receivers (e.g., from GitHub or notification services) to reach an app endpoint
 
 > **Tip:** Combine `require_api_key` or `allowed_ips` with auth bypass to ensure the endpoint is still protected -- just not by Muximux's session-based login.

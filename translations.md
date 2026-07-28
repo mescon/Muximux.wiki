@@ -1,6 +1,6 @@
 # Translations
 
-Muximux supports 37 languages out of the box. The interface language is set per-installation in **Settings > General > Language** and syncs across all devices.
+Muximux supports 36 languages out of the box. The interface language is set per-installation in **Settings > General > Language** and syncs across all devices.
 
 ## Supported Languages
 
@@ -22,9 +22,8 @@ Muximux supports 37 languages out of the box. The interface language is set per-
 | Greek | `el` | Slovenian | `sl` |
 | Hindi | `hi` | Spanish | `es` |
 | Hungarian | `hu` | Swedish | `sv` |
-| Korean | `ko` | Turkish | `tr` |
-| Ukrainian | `uk` | Vietnamese | `vi` |
-| Wu Chinese | `wuu` | | |
+| Turkish | `tr` | Ukrainian | `uk` |
+| Vietnamese | `vi` | Wu Chinese | `wuu` |
 
 English is the base locale and the fallback for any missing translations.
 
@@ -85,19 +84,14 @@ Open `web/messages/your-tag.json` and translate every value. Rules:
 - **Keep keyboard labels** as-is: Escape, Enter, esc, ↑↓, ⏎, ⌘, 1-9.
 - **Translate contextually** -- these are short UI strings for a dashboard app. Prefer concise, natural phrasing over literal word-for-word translation.
 
-**5. Add a display name and flag**
+**5. Add a display name**
 
-In `web/src/lib/localeStore.ts` there are two separate maps -- add your locale to **both**. Put the native name (no flag) in `localeNames`, and the flag emoji in `localeFlags`:
+In `web/src/lib/localeStore.ts`, add an entry to the `localeNames` map with a flag emoji and the language's native name:
 
 ```typescript
-export const localeFlags: Record<string, string> = {
-  // ... existing entries ...
-  ko: '🇰🇷',
-};
-
 export const localeNames: Record<string, string> = {
   // ... existing entries ...
-  ko: '한국어',
+  ko: '🇰🇷 한국어',
 };
 ```
 

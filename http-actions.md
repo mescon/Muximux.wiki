@@ -49,13 +49,13 @@ When you click an `http_action` app:
 2. The backend looks up the app, verifies your role and group memberships, and fires the configured method/headers against the app's `url`.
 3. The result (status + latency) is shown as a toast. Audit log records method, host, caller, status, and latency.
 
-The relay timeout is 10 seconds, hard-coded. Redirects are **not** followed -- a 3xx response is returned as-is (only its status is reported), so an endpoint that redirects to a link-local or loopback address can't be turned into a server-side request forgery probe. The response body is never returned to the browser or logged.
+The relay timeout is 10 seconds, hard-coded. Redirects are followed. The response body is never returned to the browser or logged.
 
 ## Security model
 
 - **No URL allowlist.** Operators trust the URLs they configure. The validator only enforces `http://` or `https://` scheme and a non-empty hostname.
 - **Audit log records the host only.** Webhook URLs commonly embed secrets in query strings (`?token=...`); we never log the path or query string, only the hostname.
-- **CSRF protection** is the same as every other state-changing endpoint: the request must carry either a CSRF-safe content type (`application/json` / `application/x-yaml`) or the `X-Requested-With` header. The SPA always sends `X-Requested-With`, so in practice this is automatic.
+- **CSRF protection** is the same as every other state-changing endpoint: the `X-Requested-With: XMLHttpRequest` header on the request is required.
 - **Per-app role + group gate** mirrors the access control that hides the app from the menu.
 
 ## Discovery labels

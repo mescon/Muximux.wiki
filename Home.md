@@ -26,7 +26,6 @@ Muximux is designed to fit your setup, from a simple dashboard to a full reverse
 - [Configuration Reference](configuration) -- Full config.yaml format and all available options
 - [Apps](apps) -- Adding, configuring, and managing applications
 - [Built-in Reverse Proxy](reverse-proxy) -- Proxying app traffic through Muximux
-- [HTTP Actions](http-actions) -- One-tap buttons that fire a webhook or request from an app
 - [Docker Discovery](docker-discovery) -- Auto-import containers as apps with a background refresh poller
 - [Security Overview](security) -- Security measures, OWASP ASVS compliance, and hardening details
 - [Authentication](authentication) -- Built-in auth, forward auth, and OIDC
@@ -47,8 +46,6 @@ Muximux is designed to fit your setup, from a simple dashboard to a full reverse
 - [Health Monitoring](health-monitoring) -- Opt-in health checks and status indicators
 - [Keyboard Shortcuts](keyboard-shortcuts) -- Default shortcuts and custom keybindings
 - [Icons](icons) -- Dashboard Icons, Lucide icons, custom icons, and caching
-- [Translations](translations) -- Supported languages and how to contribute a new one
 - [Deployment Guide](deployment) -- Production deployment, reverse proxies, and networking
 - [Troubleshooting](troubleshooting) -- Common issues and solutions
-- [Debug Logging](debug-logging) -- Enabling verbose frontend and backend logging
 - [API Reference](api) -- REST API endpoints for programmatic access

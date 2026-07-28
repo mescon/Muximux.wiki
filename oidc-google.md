@@ -88,7 +88,7 @@ For a Workspace-only deployment, **Internal** + manual role assignment in Muximu
 
 ## Step 5: Validate
 
-1. Visit `https://muximux.example.com/login` and click **Sign in with SSO**.
+1. Visit `https://muximux.example.com/login` and click **Login with SSO**.
 2. Google's consent screen appears. After approval, you should land back on the Muximux dashboard.
 3. The first sign-in lands as a regular user. To grant admin, use an existing admin account to change the role in **Settings > Security > Users**.
 

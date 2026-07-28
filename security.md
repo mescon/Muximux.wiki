@@ -22,7 +22,7 @@ Many ASVS requirements (SOAP, GraphQL, LDAP, SMS/OTP, HSM, etc.) are not applica
 ### Authentication (ASVS V2)
 
 - **Bcrypt password hashing** -- All user passwords are hashed with bcrypt (cost 12) before storage. Plaintext passwords never touch disk. Successful logins silently re-hash passwords stored below the current target cost, so older accounts migrate forward on their own.
-- **SHA-256 API key hashing** -- API keys are stored as SHA-256 hashes (`sha256:` prefix) in `config.yaml`. The original key cannot be recovered from the hash. Verification uses a constant-time `subtle.ConstantTimeCompare`. API keys are high-entropy random tokens, so a fast hash is as brute-force-resistant as bcrypt here without the per-request CPU cost. Legacy bcrypt-hashed keys still verify and auto-upgrade to SHA-256 on first use.
+- **Bcrypt API key hashing** -- API keys are stored as bcrypt hashes in `config.yaml`. The original key cannot be recovered from the hash. Verification uses `bcrypt.CompareHashAndPassword`, which is constant-time and resistant to timing attacks.
 - **Rate limiting** -- Login endpoints are rate-limited to 5 attempts per minute per IP address to prevent brute-force attacks.
 - **OIDC ID token validation** -- When using OpenID Connect, Muximux validates the ID token's cryptographic signature (via JWKS), issuer, audience, expiry, and nonce. This prevents token forgery and replay attacks.
 - **Nonce binding** -- OIDC authorization requests include a cryptographically random nonce that is verified in the callback to prevent replay attacks.
@@ -72,7 +72,7 @@ Many ASVS requirements (SOAP, GraphQL, LDAP, SMS/OTP, HSM, etc.) are not applica
 ### Data Protection (ASVS V8)
 
 - **Sensitive data stripping** -- Config exports automatically strip password hashes, API key hashes, and OIDC client secrets before download.
-- **No plaintext secrets** -- User passwords are stored as one-way bcrypt hashes and API keys as SHA-256 hashes. OIDC client secrets support environment variable references.
+- **No plaintext secrets** -- Passwords and API keys are stored as one-way bcrypt hashes. OIDC client secrets support environment variable references.
 - **File permissions** -- Config files are written with `0600` permissions (owner read/write only).
 
 ### HTTP Security Headers (ASVS V14)

@@ -161,7 +161,7 @@ auth:
 
 ### Step 3: Validate
 
-Same as the OIDC case in any other provider: visit `/login`, click **Sign in with SSO**, sign in to Authelia, get redirected back to Muximux. Members of the group listed in `admin_groups` see the Settings gear.
+Same as the OIDC case in any other provider: visit `/login`, click **Login with SSO**, sign in to Authelia, get redirected back to Muximux. Members of the group listed in `admin_groups` see the Settings gear.
 
 ---
 

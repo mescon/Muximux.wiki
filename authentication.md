@@ -35,7 +35,7 @@ auth:
   method: builtin
   session_max_age: 24h        # How long sessions last (default: 24h)
   secure_cookies: true         # Set true if serving over HTTPS
-  api_key_hash: "sha256:..."    # Optional: SHA-256 hash of API key (see below)
+  api_key_hash: "$2a$12$..."    # Optional: bcrypt hash of API key (see below)
   users:
     - username: admin
       password_hash: "$2a$12$..."  # bcrypt hash
@@ -206,11 +206,11 @@ auth:
 
 ### How It Works
 
-1. User clicks "Sign in with SSO" on the login page.
+1. User clicks "Login with SSO" on the login page.
 2. The browser redirects to the OIDC provider's login page.
 3. After authentication, the provider redirects back to Muximux's callback URL.
-4. Muximux exchanges the authorization code for tokens and verifies the ID token (signature, issuer, audience, nonce).
-5. User claims (username, email, groups, ...) are read from the verified ID token and the provider's userinfo endpoint, so a claim an IdP emits in only one of the two is still seen.
+4. Muximux exchanges the authorization code for tokens.
+5. User info is fetched from the provider's userinfo endpoint.
 6. A local session is created.
 
 ### Setting Up Your OIDC Provider
@@ -323,7 +323,7 @@ A user with no groups passes the role gate but fails any non-empty `allowed_grou
 
 ## API Key Authentication
 
-Muximux supports an instance-wide API key that non-browser integrations (scripts, webhooks, other services) can present in the `X-Api-Key` header instead of a session cookie. The key is what lets a tool like Overseerr or a cron job reach Muximux without having to maintain a logged-in session.
+Muximux supports an instance-wide API key that non-browser integrations (scripts, webhooks, other services) can present in the `X-Api-Key` header instead of a session cookie. The key is what lets a tool like Seerr or a cron job reach Muximux without having to maintain a logged-in session.
 
 **Important scope note:** the API key is not a universal bypass. It only authenticates requests whose path has been **allowlisted** with `require_api_key: true`. Everything else still requires a session cookie. This keeps a leaked key's blast radius bounded to exactly the endpoints the operator has opted in.
 
@@ -337,7 +337,7 @@ Out of the box, these paths accept `X-Api-Key`:
 
 Additionally, operators can allowlist **per-app proxy paths** via `auth_bypass` on each proxied app. This is the common integration pattern: expose a backend app's own API (e.g. Sonarr's `/api/v3/*`) through the Muximux reverse proxy, gated by the Muximux API key at the front door. See [Apps > Per-App Auth Bypass](apps#per-app-auth-bypass) for the full setup.
 
-#### Example 1: Overseerr calling Sonarr through Muximux
+#### Example 1: Seerr calling Sonarr through Muximux
 
 ```yaml
 apps:
@@ -354,7 +354,7 @@ apps:
         require_api_key: true
 ```
 
-Overseerr calls:
+Seerr calls:
 
 ```bash
 curl -H "X-Api-Key: $MUXIMUX_API_KEY" \
@@ -391,7 +391,7 @@ In GitHub, configure the webhook with:
 Then the request flow is:
 
 1. External service POSTs to `https://muximux.example.com/proxy/ci/hooks/github` with `X-Api-Key`.
-2. Muximux's `auth_bypass` matches `/proxy/ci/hooks/github` + `POST` + `require_api_key: true`, verifies the API key hash, and lets the request through without a session cookie.
+2. Muximux's `auth_bypass` matches `/proxy/ci/hooks/github` + `POST` + `require_api_key: true`, verifies the bcrypt hash, and lets the request through without a session cookie.
 3. Muximux's reverse proxy forwards the request to `http://ci.internal:8080/hooks/github`. The original payload, `X-Hub-Signature-256`, and other app-specific headers ride through unchanged.
 4. The CI tool processes the webhook normally.
 
@@ -414,7 +414,7 @@ This is deliberate. A session cookie is attributable to a specific user in audit
 
 ### How It Works
 
-The API key is stored **hashed** in `config.yaml` -- never as plaintext. Both the UI (**Generate API key**) and the `muximux hash --api-key` command produce a **SHA-256 hash** (`sha256:` prefix). When a request arrives with `X-Api-Key`, Muximux verifies it against the stored hash with a constant-time comparison. A legacy bcrypt hash (e.g. from an older `muximux hash` or `htpasswd`) is still accepted and transparently upgrades to SHA-256 on first use. (API keys are high-entropy random tokens, so a fast SHA-256 is as brute-force-resistant as bcrypt here, without running bcrypt on every request.) This means:
+The API key is stored as a **bcrypt hash** in `config.yaml` -- not as plaintext. When a request arrives with `X-Api-Key`, Muximux verifies it against the stored hash using `bcrypt.CompareHashAndPassword`. This means:
 
 - The original API key cannot be recovered from the config file
 - If `config.yaml` is compromised, the attacker cannot extract the key
@@ -422,22 +422,22 @@ The API key is stored **hashed** in `config.yaml` -- never as plaintext. Both th
 
 ### Generating an API Key
 
-**Recommended: in the UI.** Open **Settings → Security → API Key** as an admin and click **Generate API key**. Muximux uses 32 bytes of `crypto/rand`, prefixes the result with `muximux_` so a leaked key is recognisable, and stores only the SHA-256 hash on disk. The plaintext is shown exactly once so you can copy it into your integration. If you lose it, click **Rotate** to generate a new one. **Delete** clears the configured key, after which every allowlisted path immediately stops accepting `X-Api-Key`.
+**Recommended: in the UI.** Open **Settings → Security → API Key** as an admin and click **Generate API key**. Muximux uses 32 bytes of `crypto/rand`, prefixes the result with `muximux_` so a leaked key is recognisable, and stores only the bcrypt hash on disk. The plaintext is shown exactly once so you can copy it into your integration. If you lose it, click **Rotate** to generate a new one. **Delete** clears the configured key, after which every allowlisted path immediately stops accepting `X-Api-Key`.
 
 **Alternative: command line.** If you want to set a key you generated yourself, hash it first and write the hash into `config.yaml`:
 
 ```bash
-# Using the built-in hash subcommand (produces a sha256:... hash)
-muximux hash --api-key 'my-api-key'
+# Using the built-in hash subcommand
+muximux hash 'my-api-key'
 
-# A bcrypt hash (e.g. from htpasswd) is also accepted and auto-upgrades on first use
+# Using htpasswd
 htpasswd -nbBC 12 "" 'my-api-key' | cut -d: -f2
 ```
 
 ```yaml
 auth:
   method: builtin
-  api_key_hash: "sha256:..."
+  api_key_hash: "$2a$12$..."
 ```
 
 Restart Muximux and the key is live. The UI then reports the key as configured and offers Rotate / Delete from there on.
@@ -457,7 +457,7 @@ Muximux authentication controls access to the **Muximux dashboard and its API**.
 
 - **With `proxy: true`, no `auth_bypass`** -- Requests to the app go through Muximux's built-in reverse proxy, where a Muximux login session is required. Users must be logged in to reach the app. This is the secure option for interactive use.
 
-- **With `proxy: true` and `auth_bypass` rules** -- Specific paths on the proxied app can be opened to non-browser integrations that present the Muximux API key (see [Per-App Auth Bypass](apps#per-app-auth-bypass) and the Sonarr / Overseerr example in [API Key Authentication](#api-key-authentication)). Muximux still sits in the request path, so: the Muximux API key gates the front door, and `proxy_headers` injects the backend's own credentials on the way through -- the external caller never sees the backend's key. This is how you expose a backend API to another service without giving that service a Muximux login.
+- **With `proxy: true` and `auth_bypass` rules** -- Specific paths on the proxied app can be opened to non-browser integrations that present the Muximux API key (see [Per-App Auth Bypass](apps#per-app-auth-bypass) and the Sonarr / Seerr example in [API Key Authentication](#api-key-authentication)). Muximux still sits in the request path, so: the Muximux API key gates the front door, and `proxy_headers` injects the backend's own credentials on the way through -- the external caller never sees the backend's key. This is how you expose a backend API to another service without giving that service a Muximux login.
 
 - **Without `proxy: true`** -- The browser loads the app directly from its own URL (in an iframe, new tab, etc.). Muximux is not in the request path and has no ability to block or authenticate those requests. Anyone who knows the app's URL can access it directly.
 

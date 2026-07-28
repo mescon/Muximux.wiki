@@ -2,8 +2,6 @@
 
 Muximux includes a set of keyboard shortcuts for fast navigation and control. All shortcuts can be customized or disabled as needed.
 
-Press `?` in the dashboard to open the **Quick Reference**, which lists these shortcuts along with the mouse actions and link forms described in [Apps -> Mouse Shortcuts](apps#mouse-shortcuts-330).
-
 ## Default Keyboard Shortcuts
 
 ### Navigation
@@ -12,7 +10,7 @@ Press `?` in the dashboard to open the **Quick Reference**, which lists these sh
 |----------|--------|
 | `Ctrl+K` | Open Command Palette |
 | `S` | Open Settings |
-| `?` | Show the Quick Reference (keyboard, mouse and link shortcuts) |
+| `?` | Show Keyboard Shortcuts Help |
 | `L` | Toggle Logs (press again to return to your app) |
 | `H` | Toggle Overview (press again to return to your app) |
 
